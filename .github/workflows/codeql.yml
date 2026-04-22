@@ -27,33 +27,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - language: rust
-            build-mode: autobuild
-          - language: javascript-typescript
-            build-mode: none
+        # CodeQL's Rust extractor only supports build-mode: none — the
+        # extractor walks source directly, so autobuild/manual are not
+        # accepted. JS/TS is also source-only.
+        language: [rust, javascript-typescript]
 
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
-      - name: Install Rust toolchain
-        if: matrix.language == 'rust'
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # stable
-        with:
-          toolchain: stable
-
       - name: Initialize CodeQL
         uses: github/codeql-action/init@65216971a11ded447a6b76263d5a144519e5eee1 # codeql-bundle-v2.25.2
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
-          # Default + security-extended query pack — balances signal vs noise.
-          queries: security-extended
-
-      - name: Autobuild
-        if: matrix.build-mode == 'autobuild'
-        uses: github/codeql-action/autobuild@65216971a11ded447a6b76263d5a144519e5eee1 # codeql-bundle-v2.25.2
+          build-mode: none
+          # Start with the default query pack. `security-extended` has
+          # higher signal but also higher false-positive rate — especially
+          # for Rust where the query pack is newer. Opt in later once a
+          # baseline run with defaults is clean.
 
       - name: Analyze
         uses: github/codeql-action/analyze@65216971a11ded447a6b76263d5a144519e5eee1 # codeql-bundle-v2.25.2

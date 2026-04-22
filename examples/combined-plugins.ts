@@ -13,21 +13,16 @@
  * Run:  bun run examples/combined-plugins.ts
  */
 import { strict as assert } from "node:assert";
-import { createRequire } from "node:module";
-import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+// napi-rs generates index.js — a platform-triple dispatcher. Use it
+// instead of rolling our own .node lookup.
+import napiModule from "../index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
-const require = createRequire(import.meta.url);
-
-// 1. Load the compiled native addon.
-const nodeFile = readdirSync(repoRoot).find(
-  (f) => f.startsWith("bun_plugin_demo.") && f.endsWith(".node"),
-);
-assert(nodeFile, "No .node addon found. Run `bun run build` first.");
-const napiModule = require(join(repoRoot, nodeFile));
+assert(napiModule, "NAPI module failed to load from ../index.js (did you run `bun run build`?).");
 
 // 2. Write a temporary entry file that imports both the normal source (which
 //    the native plugin will rewrite) and the virtual env module (which the JS

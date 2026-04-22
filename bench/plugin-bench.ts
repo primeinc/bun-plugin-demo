@@ -13,24 +13,17 @@
  * between the two ops/sec is attributable to the plugin boundary.
  */
 import { Bench } from "tinybench";
-import { createRequire } from "node:module";
-import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+// napi-rs generates index.js — the platform-triple dispatcher. Import it
+// rather than rolling our own .node lookup.
+import napiModule from "../index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
-const require = createRequire(import.meta.url);
-
-// Load the native addon.
-const nodeFile = readdirSync(repoRoot).find(
-  (f) => f.startsWith("bun_plugin_demo.") && f.endsWith(".node"),
-);
-if (!nodeFile) {
-  console.error("No .node addon found. Run `bun run build` first.");
-  process.exit(1);
-}
-const napiModule = require(join(repoRoot, nodeFile));
+assert(napiModule, "NAPI module failed to load from ../index.js (did you run `bun run build`?).");
 
 // Synthesize a fixture with a realistic density of `foo` occurrences.
 const benchDir = join(repoRoot, "dist", "bench");

@@ -1,0 +1,35 @@
+{
+  "name": "bun-plugin-demo-darwin-arm64",
+  "version": "0.1.0",
+  "cpu": [
+    "arm64"
+  ],
+  "main": "bun_plugin_demo.darwin-arm64.node",
+  "files": [
+    "bun_plugin_demo.darwin-arm64.node"
+  ],
+  "description": "Minimal exemplar of a native Bun plugin written in Rust. Rewrites source code via Bun's onBeforeParse hook before the parser runs.",
+  "keywords": [
+    "bun",
+    "bun-plugin",
+    "napi",
+    "rust",
+    "bundler",
+    "onBeforeParse"
+  ],
+  "homepage": "https://github.com/primeinc/bun-plugin-demo#readme",
+  "license": "(MIT OR Apache-2.0)",
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/primeinc/bun-plugin-demo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/primeinc/bun-plugin-demo/issues"
+  },
+  "os": [
+    "darwin"
+  ]
+}

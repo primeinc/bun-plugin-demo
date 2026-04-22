@@ -1,29 +1,14 @@
-import { test, expect, beforeAll } from "bun:test";
-import { createRequire } from "node:module";
-import { readdirSync } from "node:fs";
+import { test, expect } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
+// napi-rs generates index.js — a platform-triple dispatcher. Import the
+// dispatcher instead of reaching for the .node file directly so the test
+// exercises the same public import path downstream consumers will use.
+import napiModule from "../index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const fixturesDir = join(here, "fixtures");
-const require = createRequire(import.meta.url);
-
-type NapiModule = Record<string, unknown>;
-
-let napiModule: NapiModule;
-
-beforeAll(() => {
-  const nodeFile = readdirSync(repoRoot).find(
-    (f) => f.startsWith("bun_plugin_demo.") && f.endsWith(".node"),
-  );
-  if (!nodeFile) {
-    throw new Error(
-      `No .node addon found at ${repoRoot}. Run \`bun run build\` before \`bun test\`.`,
-    );
-  }
-  napiModule = require(join(repoRoot, nodeFile)) as NapiModule;
-});
 
 async function buildWithPlugin(entryPath: string): Promise<string> {
   const result = await Bun.build({
@@ -125,15 +110,14 @@ test("rejects source files that exceed the 100 MiB size guard (end-to-end)", asy
   const contents = "a".repeat(MAX_MIB * 1024 * 1024 + 1);
   writeFileSync(oversizePath, contents);
 
-  // Bun's plugin-error propagation can surface either as (a) a thrown
-  // exception from Bun.build, or (b) result.success=false with messages in
-  // result.logs, depending on internal timing. The contract we test is "the
-  // guard fires with a recognizable error" — not the exact propagation
-  // path.
-  let errorText = "";
-  let errored = false;
+  // Bun surfaces plugin errors by throwing an AggregateError from
+  // Bun.build, with the individual plugin error messages in `err.errors`.
+  // We assert both the failure signal AND the specific error text so a
+  // regression where the wrong error surfaces (or is silenced) would fail
+  // this test — not just a degraded "any error at all" check.
+  let caught: AggregateError | Error | undefined;
   try {
-    const result = await Bun.build({
+    await Bun.build({
       entrypoints: [oversizePath],
       target: "bun",
       plugins: [
@@ -148,23 +132,20 @@ test("rejects source files that exceed the 100 MiB size guard (end-to-end)", asy
         },
       ],
     });
-    if (!result.success) {
-      errored = true;
-      errorText = JSON.stringify(result.logs);
-    }
   } catch (err) {
-    errored = true;
-    errorText = err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err);
+    caught = err as AggregateError | Error;
   } finally {
     rmSync(oversizeDir, { recursive: true, force: true });
   }
 
-  // End-to-end contract: Bun reacts to the plugin error by failing the
-  // build. The specific error text ("exceeds plugin limit") is asserted in
-  // the Rust unit tests (see `rejects_oversize_input` in `src/lib.rs`) —
-  // Bun's current JS boundary does not propagate the plugin's error
-  // message into the caught exception (throws a generic "Bundle failed"),
-  // so we can only rely on the failure signal here.
-  expect(errored).toBe(true);
-  expect(errorText.length).toBeGreaterThan(0);
+  expect(caught).toBeDefined();
+  // AggregateError.errors carries the plugin's actual message.
+  // If Bun ever changes this shape, update here — not by weakening the
+  // assertion to "any error is fine."
+  const aggregate = caught as AggregateError;
+  expect(Array.isArray(aggregate.errors)).toBe(true);
+  const joinedMessages = aggregate.errors
+    .map((e) => (e instanceof Error ? e.message : String(e)))
+    .join("\n");
+  expect(joinedMessages).toMatch(/exceeds plugin limit/i);
 }, 30_000);
