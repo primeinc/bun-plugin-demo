@@ -1,13 +1,13 @@
 import { test, expect } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 // napi-rs generates index.js — a platform-triple dispatcher. Import the
 // dispatcher instead of reaching for the .node file directly so the test
 // exercises the same public import path downstream consumers will use.
 import napiModule from "../index.js";
+import { formatBuildDiagnostics } from "./helpers/bun-build-diagnostics.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, "..");
 const fixturesDir = join(here, "fixtures");
 
 async function buildWithPlugin(entryPath: string): Promise<string> {
@@ -26,7 +26,20 @@ async function buildWithPlugin(entryPath: string): Promise<string> {
       },
     ],
   });
-  expect(result.success).toBe(true);
+  // Surface any build diagnostics in the test output so CI failures are
+  // diagnosable without re-running locally. We do not want silent swallowing
+  // of warnings/errors — if the build produced logs, they get printed
+  // regardless of success, and a hard failure throws with the full set.
+  if (result.logs.length > 0) {
+    console.warn(
+      `Bun.build produced ${result.logs.length} log(s) for ${entryPath}:\n${formatBuildDiagnostics(result.logs)}`,
+    );
+  }
+  if (!result.success) {
+    throw new Error(
+      `Bun.build failed for ${entryPath}\n${formatBuildDiagnostics(result.logs)}`,
+    );
+  }
   expect(result.outputs.length).toBeGreaterThan(0);
   return await result.outputs[0]!.text();
 }
@@ -100,15 +113,27 @@ test("rejects source files that exceed the 100 MiB size guard (end-to-end)", asy
   // Mirrors the Rust unit-level check, but exercises the full Bun.build
   // pipeline so we'd catch regressions where the guard is bypassed between
   // the NAPI boundary and Rust code.
-  const oversizeDir = join(repoRoot, "dist", "oversize-test");
-  const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
-  mkdirSync(oversizeDir, { recursive: true });
+  const { mkdtempSync, openSync, ftruncateSync, closeSync, rmSync } = await import(
+    "node:fs"
+  );
+  const { tmpdir } = await import("node:os");
+  // Isolate this test's file in its own OS-level temp directory. A fixed
+  // path under dist/ would collide across concurrent runs and a crashed
+  // prior run could leave state that an unscoped rm would remove.
+  const oversizeDir = mkdtempSync(join(tmpdir(), "bun-plugin-oversize-"));
   const oversizePath = join(oversizeDir, "oversize.tsx");
-  // 100 MiB is the hardcoded MAX_SOURCE_BYTES in lib.rs; we write one byte
-  // over to force the reject path.
+  // 100 MiB is the hardcoded MAX_SOURCE_BYTES in lib.rs; we size the file
+  // one byte over to force the reject path without materializing >100 MiB
+  // in JS memory (which would inflate CI RSS and can flake on constrained
+  // runners).
   const MAX_MIB = 100;
-  const contents = "a".repeat(MAX_MIB * 1024 * 1024 + 1);
-  writeFileSync(oversizePath, contents);
+  const oversizeBytes = MAX_MIB * 1024 * 1024 + 1;
+  const fd = openSync(oversizePath, "w");
+  try {
+    ftruncateSync(fd, oversizeBytes);
+  } finally {
+    closeSync(fd);
+  }
 
   // Bun surfaces plugin errors by throwing an AggregateError from
   // Bun.build, with the individual plugin error messages in `err.errors`.
