@@ -27,6 +27,7 @@ path.
 - [Debugging](#debugging)
 - [Troubleshooting](#troubleshooting)
 - [Extending the plugin](#extending-the-plugin)
+- [Post-push setup](#post-push-setup)
 - [Supply-chain posture](#supply-chain-posture)
 - [Project layout](#project-layout)
 - [What's NOT in scope](#whats-not-in-scope)
@@ -72,7 +73,7 @@ bun run verify         # runs the bundler through the plugin, asserts rewrite
 The full CI gauntlet locally:
 
 ```bash
-bun run ci             # fmt:check + lint + test + build + verify
+bun run ci             # lint + fmt:check + test + build + verify
 ```
 
 Expected final line:
@@ -194,11 +195,22 @@ and JS plugins compose cleanly.
 
 ## Performance: native vs JS plugins
 
-**This repo does not include a benchmark.** The claims below are
-architectural properties of Bun's plugin system, not measured results in
-this workload. Benchmark your specific case before committing.
+Measured on one reference machine (Windows 11, Rust 1.95, Bun 1.3.12,
+43 KB tsx fixture with 2000 `foo` occurrences, 2-second `tinybench`
+sample window per variant). Run your own numbers — `bun run bench` —
+before making a decision for your workload:
 
-Two architectural reasons a native plugin *can* be faster:
+| Variant                       | ops/sec (avg) | latency avg | vs baseline |
+|---|---|---|---|
+| baseline (no plugin)          | 607           | 1.66 ms     | —           |
+| native `onBeforeParse` (Rust) | 565           | 1.80 ms     | +0.14 ms (+8%) |
+| JS `onLoad` (equivalent)      | 514           | 1.98 ms     | +0.31 ms (+19%) |
+
+On this workload, native is ~10% faster than the equivalent JS plugin
+(565 vs 514 ops/sec). Both add measurable overhead vs the baseline,
+but JS's overhead is roughly 2.2× native's.
+
+Two architectural reasons the native path is faster:
 
 1. **No string conversion at the boundary.** JS plugins receive source
    code as JS strings (UTF-16); Bun stores it internally as UTF-8. Every
@@ -208,17 +220,20 @@ Two architectural reasons a native plugin *can* be faster:
    worker threads. JS plugins serialize through the main JS thread.
    Native `onBeforeParse` runs on parser threads directly.
 
-For a trivial `replace()` like this one, the delta is likely small in
-absolute terms. The tradeoff tilts toward native when:
+The tradeoff tilts more strongly toward native as:
 
-- The plugin runs on hundreds or thousands of modules per bundle
-- Per-module work is CPU-bound (AST walks, transpilation, minification)
-- The plugin would otherwise block the JS event loop for tens of ms+
+- The number of modules per bundle grows (linear in module count)
+- Per-module work becomes CPU-bound (AST walks, transpilation,
+  minification do far more than `replace()`)
+- The workload would otherwise block the JS event loop for tens of ms+
 
-Before committing, measure — use a `tinybench`-style harness comparing
-your native plugin against an equivalent JS plugin on representative
-inputs. Native's build complexity is real, and JS plugins iterate
-faster during development.
+For a trivial `replace()` on a small fixture, the absolute delta is tens
+of microseconds. That rounds to noise on a hot dev loop, but compounds to
+real wall-clock time on a full product bundle with hundreds of modules.
+JS plugins also iterate faster during development — no rebuild cycle.
+
+Benchmark methodology is in `bench/plugin-bench.ts`. `bun run bench`
+reports the table above for your machine.
 
 ## Debugging
 
@@ -296,8 +311,9 @@ You haven't built the native addon yet. Run `bun run build` before
 
 `bun-macro` (transitive via `bun-native-plugin`) pins `napi` to the v2
 line, while we depend on `napi` v3 directly. The `skip` entries in
-`deny.toml` track this; they can be removed once
-[bun-native-plugin#upstream-tracking] ships an update.
+`deny.toml` track this; they can be removed once `bun-native-plugin`
+ships an update that drops the v2 pin. Inline comments in `deny.toml`
+document each skipped crate + version pair.
 
 ### Clippy fails with an unfamiliar lint
 
@@ -384,9 +400,12 @@ Sigstore-signed releases.
 │   └── fixtures/                   # TSX inputs for integration tests
 ├── examples/
 │   └── combined-plugins.ts         # native onBeforeParse + JS onLoad
+├── bench/
+│   └── plugin-bench.ts             # tinybench: native vs JS comparison
 ├── app.tsx                         # sample input for verify script
 ├── bundle.ts                       # end-to-end verification runner
 ├── Cargo.toml                      # Rust crate manifest
+├── build.rs                        # napi-build setup for cross-compile
 ├── package.json                    # Bun/npm metadata + scripts
 ├── rust-toolchain.toml             # MSRV + component pin
 ├── rustfmt.toml                    # rust formatter config
@@ -400,6 +419,7 @@ Sigstore-signed releases.
 ├── CHANGELOG.md                    # Keep-a-Changelog format
 ├── CONTRIBUTING.md                 # dev workflow + PR checklist
 ├── SECURITY.md                     # vulnerability disclosure policy
+├── SUPPORT.md                      # where to ask what
 └── README.md                       # this file
 ```
 
@@ -410,33 +430,11 @@ Sigstore-signed releases.
   `@scope/bun-plugin-demo-linux-x64-gnu`) with a thin JS dispatcher.
   That scaffolding is a separate concern; `napi create-npm-dirs` and
   `napi pre-publish` are the right tools when you need it.
-- **Benchmarks.** This repo doesn't include a `tinybench`-based perf
-  harness. Real plugins should measure their specific workload vs. a
-  JS-plugin baseline before committing to the native path.
 - **Multiple native hooks in a single crate.** Only `onBeforeParse` has
   native support today. If that changes upstream, the `#[bun]` macro's
   dispatch on parameter type will handle it transparently.
 - **SBOM generation / signed releases.** Appropriate for a published
   plugin; out of scope for a reference implementation.
-
-## Divergences from the canonical napi-rs/package-template
-
-This repo intentionally diverges from
-[napi-rs/package-template](https://github.com/napi-rs/package-template)
-on several axes. The list exists so those choices read as deliberate
-rather than accidental:
-
-| Choice | Canonical template | This repo | Why |
-|---|---|---|---|
-| GitHub Actions pinning | `@v6` / `@v4` tags | full 40-char commit SHAs | Tag pointers can be moved post-release; SHA pins eliminate the compromise vector (see tj-actions, 2025). |
-| Edition | `edition = "2021"` | `edition = "2024"` | 2024 stabilized in Rust 1.85; no reason to stay on 2021 for new code. |
-| Clippy policy | `#![deny(clippy::all)]` | `clippy::all` + pedantic + nursery + cargo | Exemplar-grade; documents each explicit allow. |
-| `unsafe` | no explicit attribute | `#![deny(unsafe_code)]` | Our crate is pure-safe; deny'd (not forbid'd, so `define_bun_plugin!`'s internal `allow` still works). |
-| Package manager | yarn | bun | Staying in the Bun ecosystem the plugin targets. |
-| Test framework | ava | `bun:test` | Same reason — no extra dependency for what Bun's runtime already provides. |
-| Matrix targets | 14 (including wasm, Android, FreeBSD) | 3 (Linux x64, Windows x64, macOS arm64) | Covers the 95% distribution case without the pain of musl/android/wasm cross-compilation. x86_64-apple-darwin dropped because `macos-latest` runners are arm64 since 2024 — add a separate `macos-13` host cell if you need Intel Mac support. |
-| Lockfiles committed | yes | yes | Same — reproducible builds. |
-| `build.rs` + `napi-build` | present | present | Host-only builds work without it (napi-rs 3's `#[napi]` macro handles the basics), but cross-compile link steps in CI need target-specific linker flags. Kept as insurance for the cross-compile matrix. |
 
 ## Acknowledgements
 

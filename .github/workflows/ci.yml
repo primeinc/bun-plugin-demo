@@ -123,6 +123,12 @@ jobs:
   supply-chain:
     name: supply-chain (audit + deny)
     runs-on: ubuntu-latest
+    # rustsec/audit-check posts findings as repository security advisories
+    # via the Security tab — that requires security-events: write. Every
+    # other scope stays read-only per principle of least privilege.
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

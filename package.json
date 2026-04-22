@@ -51,10 +51,12 @@
     "audit": "cargo audit",
     "deny": "cargo deny check",
     "verify": "bun run bundle.ts",
+    "bench": "bun run bench/plugin-bench.ts",
     "ci": "bun run lint && bun run fmt:check && bun run test && bun run build && bun run verify"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "tinybench": "^6.0.0"
   }
 }
