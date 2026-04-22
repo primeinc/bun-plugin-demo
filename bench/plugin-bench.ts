@@ -14,20 +14,20 @@
  */
 import { Bench } from "tinybench";
 import { strict as assert } from "node:assert";
-import { writeFileSync, mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join, resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 // napi-rs generates index.js — the platform-triple dispatcher. Import it
 // rather than rolling our own .node lookup.
 import napiModule from "../index.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, "..");
 assert(napiModule, "NAPI module failed to load from ../index.js (did you run `bun run build`?).");
 
 // Synthesize a fixture with a realistic density of `foo` occurrences.
-const benchDir = join(repoRoot, "dist", "bench");
-mkdirSync(benchDir, { recursive: true });
+// Isolate each run in its own OS-level temp directory so concurrent bench
+// invocations cannot collide on a shared dist/bench path, and cleanup is
+// scoped to just the temp dir.
+const benchDir = mkdtempSync(join(tmpdir(), "bun-plugin-bench-"));
 const fixturePath = join(benchDir, "fixture.tsx");
 const lines: string[] = [];
 for (let i = 0; i < 500; i++) {
@@ -40,9 +40,30 @@ writeFileSync(fixturePath, fixtureText, "utf8");
 const fixtureSize = fixtureText.length;
 const fooCount = (fixtureText.match(/foo/g) ?? []).length;
 
+// Bun.build returns BuildMessage / ResolveMessage objects. They extend
+// Error, so `instanceof Error` usually catches them, but we still read
+// `level` / `message` / `text` explicitly so a diagnostic object that
+// doesn't extend Error can't collapse to "[object Object]".
+function formatLogEntry(log: unknown): string {
+  if (log instanceof Error) return `${log.name}: ${log.message}`;
+  if (typeof log === "string") return log;
+  if (log && typeof log === "object") {
+    const record = log as { level?: unknown; message?: unknown; text?: unknown };
+    const level = typeof record.level === "string" ? `${record.level}: ` : "";
+    if (typeof record.message === "string") return `${level}${record.message}`;
+    if (typeof record.text === "string") return `${level}${record.text}`;
+    try {
+      return JSON.stringify(log);
+    } catch {
+      return String(log);
+    }
+  }
+  return String(log);
+}
+
 function formatLogs(logs: ReadonlyArray<unknown>): string {
   if (logs.length === 0) return "(no logs)";
-  return logs.map((l) => (l instanceof Error ? l.message : String(l))).join("\n");
+  return logs.map(formatLogEntry).join("\n");
 }
 
 function assertBuildOk(label: string, result: { success: boolean; logs: ReadonlyArray<unknown> }): void {
@@ -111,7 +132,11 @@ bench
   .add("native onBeforeParse (Rust)", buildWithNativePlugin)
   .add("JS onLoad (equivalent)", buildWithJsPlugin);
 
-await bench.run();
+try {
+  await bench.run();
 
-console.log(bench.name);
-console.table(bench.table());
+  console.log(bench.name);
+  console.table(bench.table());
+} finally {
+  rmSync(benchDir, { recursive: true, force: true });
+}

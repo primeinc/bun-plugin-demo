@@ -175,8 +175,11 @@ NAPI registration symbol Bun looks up at load time.
 Wire it up JS-side:
 
 ```ts
-// excerpt — see tests/plugin.test.ts or examples/combined-plugins.ts
-import napiModule from "bun-plugin-demo";
+// excerpt — see tests/plugin.test.ts or examples/combined-plugins.ts.
+// Namespace import (rather than default) matches napi-rs's auto-generated
+// index.d.ts — it declares named exports, so `import * as` works under
+// strict TS configs without requiring `esModuleInterop`.
+import * as napiModule from "bun-plugin-demo";
 
 await Bun.build({
   entrypoints: ["./app.tsx"],
