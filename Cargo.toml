@@ -1,0 +1,25 @@
+[package]
+name = "bun_plugin_demo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Minimal exemplar of a native Bun plugin written in Rust — rewrites source code via the onBeforeParse hook before Bun's parser runs."
+license = "MIT"
+repository = "https://github.com/primeinc/bun-plugin-demo"
+readme = "README.md"
+keywords = ["bun", "plugin", "napi", "bundler", "rust"]
+categories = ["development-tools::build-utils", "compilers"]
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bun-native-plugin = "0.2"
+napi = "3"
+napi-derive = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "debuginfo"

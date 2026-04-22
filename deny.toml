@@ -1,0 +1,71 @@
+# cargo-deny configuration
+# https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# Check all targets (not just the host triple).
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+# ------------------------------------------------------------------------
+# Advisories — block known CVEs and yanked crates
+# ------------------------------------------------------------------------
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+# ------------------------------------------------------------------------
+# Licenses — explicit allow-list of acceptable SPDX identifiers
+# Matches the typical permissive set used in the Rust/Bun ecosystems.
+# ------------------------------------------------------------------------
+[licenses]
+version = 2
+confidence-threshold = 0.93
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-DFS-2016",
+  "Unicode-3.0",
+  "Zlib",
+  "CC0-1.0",
+]
+exceptions = []
+
+# ------------------------------------------------------------------------
+# Bans — transitively-forbidden crates and wildcard-version policy
+# ------------------------------------------------------------------------
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+allow = []
+deny = []
+
+# Upstream `bun-macro` pins an older `napi` line alongside our direct v3
+# dependency, which produces duplicates. Tracked upstream; demote to allow
+# so CI stays green until `bun-native-plugin` updates.
+skip = [
+  { name = "napi", version = "2" },
+  { name = "napi-derive", version = "2" },
+  { name = "napi-derive-backend", version = "1" },
+  { name = "napi-sys", version = "2" },
+  { name = "ctor", version = "0.2" },
+  { name = "libloading", version = "0.8" },
+  { name = "convert_case", version = "0.6" },
+]
+
+# ------------------------------------------------------------------------
+# Sources — only crates.io; reject git / alternate registry pulls
+# ------------------------------------------------------------------------
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

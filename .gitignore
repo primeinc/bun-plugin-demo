@@ -1,0 +1,27 @@
+# Rust
+target/
+Cargo.lock.bak
+
+# Node
+node_modules/
+bun-debug.log
+npm-debug.log*
+
+# napi-rs build artifacts (compiled addon + generated bindings)
+# NOTE: we intentionally DO commit index.js / index.d.ts so downstream consumers
+# can import from this repo directly without running the build themselves.
+# We do NOT commit the platform-specific .node binary — that's built per-platform.
+*.node
+
+# Bundle outputs
+dist/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Temp / local
+*.log
