@@ -1,0 +1,49 @@
+# Dependabot configuration — watches three ecosystems used by this repo.
+# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+version: 2
+updates:
+  # Rust crate dependencies (Cargo.toml + Cargo.lock)
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - rust
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+
+  # npm / Bun dependencies (package.json + bun.lock)
+  # Dependabot doesn't natively parse bun.lock yet (2026-04 status), so it
+  # falls back to package.json; the bun.lock gets regenerated in the PR.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - javascript
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+
+  # GitHub Actions — critical because actions run with repo write scope by
+  # default, making out-of-date actions a supply-chain risk (see tj-actions
+  # compromise, 2025).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: "chore(ci)"
+      include: scope

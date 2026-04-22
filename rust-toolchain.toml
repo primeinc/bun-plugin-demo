@@ -1,0 +1,8 @@
+# Pins the toolchain rustup installs for this project.
+# Pairs with `rust-version = "1.95"` in Cargo.toml (MSRV floor).
+# "stable" tracks the latest stable release; CI also targets stable so
+# behavior matches.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

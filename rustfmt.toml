@@ -1,0 +1,5 @@
+# rustfmt configuration — defaults are mostly fine, tune only the
+# community-standard deviations.
+edition = "2024"
+max_width = 100
+use_small_heuristics = "Max"
