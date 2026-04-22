@@ -210,6 +210,13 @@ On this workload, native is ~10% faster than the equivalent JS plugin
 (565 vs 514 ops/sec). Both add measurable overhead vs the baseline,
 but JS's overhead is roughly 2.2× native's.
 
+Note on apples-to-apples: `onBeforeParse` is native-only — there is no
+JS-accessible hook that runs at the same pipeline position. The JS
+comparison uses `onLoad`, which runs earlier and does the file-read
+itself (`Bun.file(path).text()`). That asymmetry is itself part of why
+the native path is faster — it reaches a hook position JS can't. Some
+of the measured delta is the file-read JS has to do that native skips.
+
 Two architectural reasons the native path is faster:
 
 1. **No string conversion at the boundary.** JS plugins receive source

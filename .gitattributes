@@ -1,0 +1,31 @@
+# Normalize line endings for text files — LF in the repo, platform-native
+# in working copies on checkout. Prevents CRLF churn when contributors
+# work across Windows/Linux/macOS.
+* text=auto eol=lf
+
+# Explicitly mark text files so GitHub renders them correctly.
+*.rs    text eol=lf
+*.toml  text eol=lf
+*.md    text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.js    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+
+# Binary files — never touch these.
+*.node  binary
+*.dll   binary
+*.so    binary
+*.dylib binary
+
+# Lockfiles are text but can have long lines; don't diff them inline.
+Cargo.lock -diff
+bun.lock   -diff
+
+# Exclude generated / audit artifacts from GitHub's language-detection
+# (otherwise the massive index.js inflates the "JavaScript %" bar).
+index.js       linguist-generated=true
+index.d.ts     linguist-generated=true
+*.node         linguist-generated=true

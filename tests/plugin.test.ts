@@ -85,7 +85,11 @@ test("rewrites `foo` inside string literals and template literals", async () => 
   expect(out).toContain("templated bar");
 });
 
-test("the NAPI module loads and exposes at least one export", () => {
+test("the NAPI module loads and exposes the expected registration symbol", () => {
   expect(typeof napiModule).toBe("object");
-  expect(Object.keys(napiModule).length).toBeGreaterThan(0);
+  // `define_bun_plugin!` in lib.rs expands to `#[napi] fn bun_plugin_register`,
+  // which napi-rs exports under the camelCased name `bunPluginRegister`.
+  // If this symbol disappears, native plugin registration is broken.
+  expect(napiModule).toHaveProperty("bunPluginRegister");
+  expect(typeof (napiModule as { bunPluginRegister: unknown }).bunPluginRegister).toBe("function");
 });
