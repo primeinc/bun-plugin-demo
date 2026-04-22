@@ -336,6 +336,20 @@ entry in `.github/workflows/ci.yml`. Common additions:
 For a real npm-published package, also integrate `napi create-npm-dirs`
 and `napi pre-publish` to generate per-platform sibling packages.
 
+## Post-push setup
+
+After first push, enable these GitHub settings (one-time, maintainer
+action):
+
+- **Private vulnerability reporting** — Settings → Code security → "Enable
+  private vulnerability reporting." Required for the `SECURITY.md`
+  disclosure flow to work.
+- **Dependabot alerts & security updates** — same page; enables the CI
+  workflow's `rustsec/audit-check` action to post findings to the Security
+  tab.
+- **Branch protection on `main`** — Settings → Branches → "Add rule":
+  require status checks = `lint`, `build-and-test`, `supply-chain`.
+
 ## Supply-chain posture
 
 Three layers of gating, all enforced in CI:
@@ -420,9 +434,9 @@ rather than accidental:
 | `unsafe` | no explicit attribute | `#![deny(unsafe_code)]` | Our crate is pure-safe; deny'd (not forbid'd, so `define_bun_plugin!`'s internal `allow` still works). |
 | Package manager | yarn | bun | Staying in the Bun ecosystem the plugin targets. |
 | Test framework | ava | `bun:test` | Same reason — no extra dependency for what Bun's runtime already provides. |
-| Matrix targets | 14 (including wasm, Android, FreeBSD) | 4 (Linux x64, Windows x64, macOS x64, macOS arm64) | Covers ~95% of distribution without the pain of musl/android/wasm cross-compilation. Extend per your use case. |
+| Matrix targets | 14 (including wasm, Android, FreeBSD) | 3 (Linux x64, Windows x64, macOS arm64) | Covers the 95% distribution case without the pain of musl/android/wasm cross-compilation. x86_64-apple-darwin dropped because `macos-latest` runners are arm64 since 2024 — add a separate `macos-13` host cell if you need Intel Mac support. |
 | Lockfiles committed | yes | yes | Same — reproducible builds. |
-| `build.rs` + `napi-build` | present | deleted | napi-rs 3's `#[napi]` macro handles most linker wiring; empirically the build works without it. Re-add if your platform matrix needs it (the canonical keeps it for exactly this reason — cross-compilation gets stricter). |
+| `build.rs` + `napi-build` | present | present | Host-only builds work without it (napi-rs 3's `#[napi]` macro handles the basics), but cross-compile link steps in CI need target-specific linker flags. Kept as insurance for the cross-compile matrix. |
 
 ## Acknowledgements
 

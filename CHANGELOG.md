@@ -21,8 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Combined native + JS plugin example in `examples/combined-plugins.ts`
   demonstrating `onBeforeParse` + `onResolve` + `onLoad` together with
   an allowlisted virtual env-module plugin.
-- Cross-platform CI matrix: Linux x64, Windows x64, macOS x64, macOS arm64.
-  Every GitHub Action pinned to a full 40-char commit SHA.
+- Cross-platform CI matrix: Linux x64, Windows x64, macOS arm64. Every
+  GitHub Action pinned to a full 40-char commit SHA. (x86_64-apple-darwin
+  intentionally excluded — `macos-latest` is arm64 since 2024; add a
+  `macos-13` cell if Intel Mac support is needed.)
 - Supply-chain gates: `cargo audit` (RustSec DB) and `cargo deny`
   (advisories / bans / licenses / sources) in CI.
 - Dependabot config covering cargo, npm, and github-actions ecosystems.
@@ -39,5 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blanket `process.env` export, preventing credential leakage into build
   artifacts.
 
+<!-- Compare links activate once a v0.1.0 tag is pushed. -->
 [Unreleased]: https://github.com/primeinc/bun-plugin-demo/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/primeinc/bun-plugin-demo/releases/tag/v0.1.0

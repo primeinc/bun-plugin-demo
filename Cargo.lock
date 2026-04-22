@@ -42,6 +42,7 @@ version = "0.1.0"
 dependencies = [
  "bun-native-plugin",
  "napi 3.8.5",
+ "napi-build",
  "napi-derive 3.5.4",
 ]
 

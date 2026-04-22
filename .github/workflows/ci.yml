@@ -67,11 +67,12 @@ jobs:
             target: x86_64-pc-windows-msvc
             artifact-suffix: win32-x64-msvc
           - host: macos-latest
-            target: x86_64-apple-darwin
-            artifact-suffix: darwin-x64
-          - host: macos-latest
             target: aarch64-apple-darwin
             artifact-suffix: darwin-arm64
+        # NOTE: x86_64-apple-darwin intentionally dropped. `macos-latest`
+        # runs arm64 since 2024; cross-compiling to x64 and then executing
+        # the resulting .node on the host would fail the test step. If you
+        # need Intel Mac support, add a separate `macos-13` host cell.
 
     steps:
       - name: Checkout
