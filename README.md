@@ -370,8 +370,16 @@ action):
 - **Dependabot alerts & security updates** — same page; enables the CI
   workflow's `rustsec/audit-check` action to post findings to the Security
   tab.
-- **Branch protection on `main`** — Settings → Branches → "Add rule":
-  require status checks = `lint`, `build-and-test`, `supply-chain`.
+- **Branch protection on `main`** — Settings → Branches → "Add rule".
+  The exact required status check names (match the `name:` fields in the
+  workflow) are:
+    - `lint (rustfmt + clippy)`
+    - `build+test (x86_64-unknown-linux-gnu)`
+    - `build+test (x86_64-pc-windows-msvc)`
+    - `build+test (aarch64-apple-darwin)`
+    - `supply-chain (audit + deny)`
+    - `CodeQL (rust)`
+    - `CodeQL (javascript-typescript)`
 
 ## Supply-chain posture
 
@@ -466,4 +474,8 @@ Contributions are accepted under the same dual-license terms.
 
 ### SPDX
 
-`MIT OR Apache-2.0` — used verbatim in `Cargo.toml` and `package.json`.
+The SPDX expression is `MIT OR Apache-2.0` (unambiguous by OR precedence).
+It appears as `license = "MIT OR Apache-2.0"` in `Cargo.toml` and
+`"license": "(MIT OR Apache-2.0)"` in `package.json` — the parenthesized
+form is npm's conventional rendering of compound SPDX expressions and is
+equivalent per SPDX grammar.

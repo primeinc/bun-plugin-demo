@@ -93,3 +93,78 @@ test("the NAPI module loads and exposes the expected registration symbol", () =>
   expect(napiModule).toHaveProperty("bunPluginRegister");
   expect(typeof (napiModule as { bunPluginRegister: unknown }).bunPluginRegister).toBe("function");
 });
+
+test("preserves the loader for .tsx inputs (TypeScript types get stripped in output)", async () => {
+  // The plugin reads `handle.output_loader()` and passes it back unchanged
+  // when setting the rewritten source. If the loader were mis-routed (e.g.,
+  // downgraded to plain JS), Bun's parser would leave TypeScript annotations
+  // in the output instead of stripping them.
+  const out = await buildWithPlugin(join(fixturesDir, "happy.tsx"));
+  // Type annotations present in the source:
+  //   name: string
+  //   : string (return type)
+  //   : { foo: string }
+  // All should be stripped in the bundled JS if loader was preserved as TSX.
+  expect(out).not.toMatch(/:\s*string/);
+  expect(out).not.toMatch(/:\s*\{\s*\w+:\s*string\s*\}/);
+  // Runtime values should remain.
+  expect(out).toContain("greet");
+});
+
+test("rejects source files that exceed the 100 MiB size guard (end-to-end)", async () => {
+  // Mirrors the Rust unit-level check, but exercises the full Bun.build
+  // pipeline so we'd catch regressions where the guard is bypassed between
+  // the NAPI boundary and Rust code.
+  const oversizeDir = join(repoRoot, "dist", "oversize-test");
+  const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+  mkdirSync(oversizeDir, { recursive: true });
+  const oversizePath = join(oversizeDir, "oversize.tsx");
+  // 100 MiB is the hardcoded MAX_SOURCE_BYTES in lib.rs; we write one byte
+  // over to force the reject path.
+  const MAX_MIB = 100;
+  const contents = "a".repeat(MAX_MIB * 1024 * 1024 + 1);
+  writeFileSync(oversizePath, contents);
+
+  // Bun's plugin-error propagation can surface either as (a) a thrown
+  // exception from Bun.build, or (b) result.success=false with messages in
+  // result.logs, depending on internal timing. The contract we test is "the
+  // guard fires with a recognizable error" — not the exact propagation
+  // path.
+  let errorText = "";
+  let errored = false;
+  try {
+    const result = await Bun.build({
+      entrypoints: [oversizePath],
+      target: "bun",
+      plugins: [
+        {
+          name: "replace-foo-with-bar",
+          setup(build) {
+            build.onBeforeParse(
+              { filter: /\.tsx?$/, namespace: "file" },
+              { napiModule, symbol: "replace_foo_with_bar" },
+            );
+          },
+        },
+      ],
+    });
+    if (!result.success) {
+      errored = true;
+      errorText = JSON.stringify(result.logs);
+    }
+  } catch (err) {
+    errored = true;
+    errorText = err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err);
+  } finally {
+    rmSync(oversizeDir, { recursive: true, force: true });
+  }
+
+  // End-to-end contract: Bun reacts to the plugin error by failing the
+  // build. The specific error text ("exceeds plugin limit") is asserted in
+  // the Rust unit tests (see `rejects_oversize_input` in `src/lib.rs`) —
+  // Bun's current JS boundary does not propagate the plugin's error
+  // message into the caught exception (throws a generic "Bundle failed"),
+  // so we can only rely on the failure signal here.
+  expect(errored).toBe(true);
+  expect(errorText.length).toBeGreaterThan(0);
+}, 30_000);
