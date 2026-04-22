@@ -176,10 +176,15 @@ Wire it up JS-side:
 
 ```ts
 // excerpt — see tests/plugin.test.ts or examples/combined-plugins.ts.
-// Namespace import (rather than default) matches napi-rs's auto-generated
-// index.d.ts — it declares named exports, so `import * as` works under
-// strict TS configs without requiring `esModuleInterop`.
-import * as napiModule from "bun-plugin-demo";
+// Use createRequire to pull in the raw CommonJS module napi-rs generates.
+// Bun's onBeforeParse validator requires the actual native binding object
+// and rejects ESM namespace wrappers ("napiModule must be a Napi module
+// which exports the BUN_PLUGIN_NAME symbol"), so a plain `import * as` or
+// `import default` that relies on esModuleInterop is fragile across
+// consumer tsconfigs. `createRequire` sidesteps both issues.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const napiModule = require("bun-plugin-demo");
 
 await Bun.build({
   entrypoints: ["./app.tsx"],

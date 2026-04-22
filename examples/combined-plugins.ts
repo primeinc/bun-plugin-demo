@@ -13,9 +13,8 @@
  * Run:  bun run examples/combined-plugins.ts
  */
 import { strict as assert } from "node:assert";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 // napi-rs generates index.js — a platform-triple dispatcher. Use it
 // instead of rolling our own .node lookup.
@@ -26,31 +25,30 @@ assert(napiModule, "NAPI module failed to load from ../index.js (did you run `bu
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 
-// 2. Write a temporary entry file that imports both the normal source (which
-//    the native plugin will rewrite) and the virtual env module (which the JS
-//    plugin will synthesize). Uses mkdtempSync so concurrent example runs
-//    don't collide on a shared dist/examples path, and cleanup is scoped.
-const tmpDir = mkdtempSync(join(tmpdir(), "bun-plugin-example-"));
-const entryPath = join(tmpDir, "combined-entry.tsx");
-// The synthesized entry lives outside the repo, so use a relative path
-// back to app.tsx rather than a repo-relative `../../app` (which only
-// worked when the entry sat under `dist/examples/`).
-const appImport = relative(tmpDir, join(repoRoot, "app")).split("\\").join("/");
-writeFileSync(
-  entryPath,
-  `
+// Keep the synthesized entry under `dist/` so the relative `../../app`
+// import resolves deterministically on every platform. Using `os.tmpdir()`
+// would break on Windows when the temp dir and the repo live on different
+// drive letters (`path.relative` returns an absolute `D:\...` path that
+// is not a valid ESM module specifier). mkdtempSync still gives each run
+// a unique subdirectory, so concurrent invocations do not collide.
+const examplesRoot = join(repoRoot, "dist");
+mkdirSync(examplesRoot, { recursive: true });
+const tmpDir = mkdtempSync(join(examplesRoot, "combined-example-"));
+try {
+  const entryPath = join(tmpDir, "combined-entry.tsx");
+  writeFileSync(
+    entryPath,
+    `
 import env from "plugin-env";
-import { greet } from "${appImport}";
+import { greet } from "../../app";
 
 console.log("foo-token becomes bar via native plugin:", "foo");
 console.log("env injected via JS plugin, PATH is a string:", typeof env.PATH === "string");
 console.log(greet("world"));
 `.trim(),
-  "utf8",
-);
+    "utf8",
+  );
 
-// 3. Run Bun.build with BOTH plugins active.
-try {
   const result = await Bun.build({
     entrypoints: [entryPath],
     outdir: join(tmpDir, "out"),
@@ -105,7 +103,7 @@ try {
   console.log(`\n--- ${output.path} (first 800 chars) ---`);
   console.log(bundled.slice(0, 800) + (bundled.length > 800 ? "\n..." : ""));
 
-  // 4. Verify both plugins ran.
+  // Verify both plugins ran.
   const nativePluginDidItsJob = !/\bfoo-token\b/.test(bundled) && /\bbar-token\b/.test(bundled);
   const jsPluginDidItsJob = bundled.includes("env injected via JS plugin");
   console.log("\n--- plugin verification ---");

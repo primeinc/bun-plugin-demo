@@ -5,36 +5,10 @@ import { dirname, join } from "node:path";
 // dispatcher instead of reaching for the .node file directly so the test
 // exercises the same public import path downstream consumers will use.
 import napiModule from "../index.js";
+import { formatBuildDiagnostics } from "./helpers/bun-build-diagnostics.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesDir = join(here, "fixtures");
-
-// Bun.build returns BuildMessage / ResolveMessage objects. They extend
-// Error, so `instanceof Error` usually catches them, but we still pull
-// `level` and `message` explicitly — Copilot review found earlier pass
-// relied on String(l) which could collapse to "[object Object]" for any
-// plain diagnostic object that doesn't extend Error.
-function formatDiagnosticEntry(log: unknown): string {
-  if (log instanceof Error) return `${log.name}: ${log.message}`;
-  if (typeof log === "string") return log;
-  if (log && typeof log === "object") {
-    const record = log as { level?: unknown; message?: unknown; text?: unknown };
-    const level = typeof record.level === "string" ? `${record.level}: ` : "";
-    if (typeof record.message === "string") return `${level}${record.message}`;
-    if (typeof record.text === "string") return `${level}${record.text}`;
-    try {
-      return JSON.stringify(log);
-    } catch {
-      return String(log);
-    }
-  }
-  return String(log);
-}
-
-function formatBuildDiagnostics(logs: ReadonlyArray<unknown>): string {
-  if (logs.length === 0) return "(no logs)";
-  return logs.map(formatDiagnosticEntry).join("\n");
-}
 
 async function buildWithPlugin(entryPath: string): Promise<string> {
   const result = await Bun.build({
