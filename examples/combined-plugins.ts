@@ -12,6 +12,7 @@
  *
  * Run:  bun run examples/combined-plugins.ts
  */
+import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -25,10 +26,7 @@ const require = createRequire(import.meta.url);
 const nodeFile = readdirSync(repoRoot).find(
   (f) => f.startsWith("bun_plugin_demo.") && f.endsWith(".node"),
 );
-if (!nodeFile) {
-  console.error("No .node addon found. Run `bun run build` first.");
-  process.exit(1);
-}
+assert(nodeFile, "No .node addon found. Run `bun run build` first.");
 const napiModule = require(join(repoRoot, nodeFile));
 
 // 2. Write a temporary entry file that imports both the normal source (which
@@ -96,16 +94,11 @@ const result = await Bun.build({
 
 console.log("\n=== BUILD RESULT ===");
 console.log("success:", result.success);
-if (!result.success) {
-  for (const log of result.logs) console.log(log);
-  process.exit(1);
-}
+for (const log of result.logs) console.log(log);
+assert(result.success, "Bun.build failed — see logs above.");
 
 const [output] = result.outputs;
-if (!output) {
-  console.error("No build output produced.");
-  process.exit(1);
-}
+assert(output, "No build output produced.");
 const bundled = await output.text();
 console.log(`\n--- ${output.path} (first 800 chars) ---`);
 console.log(bundled.slice(0, 800) + (bundled.length > 800 ? "\n..." : ""));
@@ -117,8 +110,6 @@ console.log("\n--- plugin verification ---");
 console.log(`native onBeforeParse rewrote 'foo-token' → 'bar-token': ${nativePluginDidItsJob}`);
 console.log(`JS onLoad injected virtual module:                      ${jsPluginDidItsJob}`);
 
-if (!nativePluginDidItsJob || !jsPluginDidItsJob) {
-  console.error("ONE OR BOTH PLUGINS FAILED to produce the expected effect.");
-  process.exit(1);
-}
+assert(nativePluginDidItsJob, "native onBeforeParse did not rewrite 'foo-token' → 'bar-token'");
+assert(jsPluginDidItsJob, "JS onLoad did not inject the virtual module");
 console.log("\nPROOF: both native and JS plugins contributed to the final bundle.");

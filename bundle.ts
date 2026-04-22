@@ -1,3 +1,4 @@
+import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -9,10 +10,7 @@ const require = createRequire(import.meta.url);
 const nodeFile = readdirSync(here).find(
   (f) => f.startsWith("bun_plugin_demo.") && f.endsWith(".node"),
 );
-if (!nodeFile) {
-  console.error("No .node addon found. Run `bun run build` first.");
-  process.exit(1);
-}
+assert(nodeFile, "No .node addon found. Run `bun run build` first.");
 console.log(`Loading native plugin: ${nodeFile}`);
 const napiModule = require(join(here, nodeFile));
 
@@ -40,6 +38,7 @@ const result = await Bun.build({
 console.log("\n=== BUILD RESULT ===");
 console.log("success:", result.success);
 for (const log of result.logs) console.log("log:", log);
+assert(result.success, "Bun.build failed — see logs above.");
 
 for (const out of result.outputs) {
   const text = await out.text();
@@ -51,13 +50,13 @@ for (const out of result.outputs) {
   console.log(`'foo' in original app.tsx : ${fooInOriginal}`);
   console.log(`'foo' in bundled output   : ${fooCount}`);
   console.log(`'bar' in bundled output   : ${barCount}`);
-  if (fooInOriginal > 0 && fooCount === 0 && barCount > 0) {
-    console.log(
-      `PROOF: plugin rewrote every 'foo' to 'bar' before parse. ` +
-        `(${fooInOriginal - barCount} of ${fooInOriginal} were stripped as type annotations.)`,
-    );
-  } else {
-    console.log("UNEXPECTED: replacement did not occur as expected.");
-    process.exit(1);
-  }
+
+  assert(fooInOriginal > 0, "fixture app.tsx should contain at least one 'foo'");
+  assert.equal(fooCount, 0, `expected 0 'foo' in bundled output, found ${fooCount}`);
+  assert(barCount > 0, "expected at least one 'bar' in bundled output");
+
+  console.log(
+    `PROOF: plugin rewrote every 'foo' to 'bar' before parse. ` +
+      `(${fooInOriginal - barCount} of ${fooInOriginal} were stripped as type annotations.)`,
+  );
 }
