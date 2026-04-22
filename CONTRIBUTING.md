@@ -29,12 +29,14 @@ own.
 ### Local loop
 
 ```bash
-bun install          # install @napi-rs/cli + @types/bun
+bun install          # install @napi-rs/cli + @types/bun + typescript + tinybench
 bun run build        # compile Rust → bun_plugin_demo.<target>.node
 bun run test         # cargo test (Rust) + bun test (JS integration)
 bun run lint         # clippy with pedantic/nursery/cargo, warnings as errors
 bun run fmt:check    # rustfmt verification
+bun run typecheck    # tsc --noEmit
 bun run verify       # end-to-end bundle + assertion script
+bun run bench        # tinybench: native vs JS plugin
 bun run ci           # the full gauntlet, mirrors CI
 ```
 
