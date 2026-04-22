@@ -40,6 +40,22 @@ writeFileSync(fixturePath, fixtureText, "utf8");
 const fixtureSize = fixtureText.length;
 const fooCount = (fixtureText.match(/foo/g) ?? []).length;
 
+function formatLogs(logs: ReadonlyArray<unknown>): string {
+  if (logs.length === 0) return "(no logs)";
+  return logs.map((l) => (l instanceof Error ? l.message : String(l))).join("\n");
+}
+
+function assertBuildOk(label: string, result: { success: boolean; logs: ReadonlyArray<unknown> }): void {
+  // tinybench silently absorbs thrown errors per-op; surface logs to stderr
+  // so failures don't degrade into "one variant mysteriously ran zero ops."
+  if (result.logs.length > 0) {
+    console.warn(`[${label}] Bun.build logs:\n${formatLogs(result.logs)}`);
+  }
+  if (!result.success) {
+    throw new Error(`[${label}] Bun.build failed\n${formatLogs(result.logs)}`);
+  }
+}
+
 async function buildWithNativePlugin(): Promise<void> {
   const result = await Bun.build({
     entrypoints: [fixturePath],
@@ -56,7 +72,7 @@ async function buildWithNativePlugin(): Promise<void> {
       },
     ],
   });
-  if (!result.success) throw new Error("native build failed");
+  assertBuildOk("native", result);
 }
 
 async function buildWithJsPlugin(): Promise<void> {
@@ -75,7 +91,7 @@ async function buildWithJsPlugin(): Promise<void> {
       },
     ],
   });
-  if (!result.success) throw new Error("js build failed");
+  assertBuildOk("js", result);
 }
 
 async function buildWithNoPlugin(): Promise<void> {
@@ -83,7 +99,7 @@ async function buildWithNoPlugin(): Promise<void> {
     entrypoints: [fixturePath],
     target: "bun",
   });
-  if (!result.success) throw new Error("no-plugin build failed");
+  assertBuildOk("baseline", result);
 }
 
 console.log(`Fixture: ${fixtureSize.toLocaleString()} bytes, ${fooCount} foo occurrences`);

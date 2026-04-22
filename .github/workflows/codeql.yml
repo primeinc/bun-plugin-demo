@@ -19,6 +19,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Match ci.yml: opt JS-based actions into Node.js 24 ahead of GitHub's forced
+# migration (2026-06-02) and Node 20 runtime removal (2026-09-16). This
+# workflow uses actions/checkout and github/codeql-action, both JS-based.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})

@@ -115,9 +115,6 @@ jobs:
       - name: JS integration tests
         run: bun test ./tests/plugin.test.ts
 
-      - name: End-to-end verification
-        run: bun run verify
-
       - name: Upload addon artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

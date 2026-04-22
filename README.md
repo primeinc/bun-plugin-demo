@@ -175,8 +175,8 @@ NAPI registration symbol Bun looks up at load time.
 Wire it up JS-side:
 
 ```ts
-// bundle.ts (excerpt)
-const napiModule = require("./bun_plugin_demo.<triple>.node");
+// excerpt — see tests/plugin.test.ts or examples/combined-plugins.ts
+import napiModule from "bun-plugin-demo";
 
 await Bun.build({
   entrypoints: ["./app.tsx"],
@@ -318,7 +318,7 @@ Install `build-essential`: `sudo apt-get install -y build-essential pkg-config`.
 ### "No .node addon found" when running tests
 
 You haven't built the native addon yet. Run `bun run build` before
-`bun test` or `bun run verify`.
+`bun test`.
 
 ### Duplicate-dependency warning from `cargo deny`
 
@@ -423,8 +423,7 @@ Sigstore-signed releases.
 │   └── combined-plugins.ts         # native onBeforeParse + JS onLoad
 ├── bench/
 │   └── plugin-bench.ts             # tinybench: native vs JS comparison
-├── app.tsx                         # sample input for verify script
-├── bundle.ts                       # end-to-end verification runner
+├── app.tsx                         # sample input (used by examples/bench)
 ├── Cargo.toml                      # Rust crate manifest
 ├── build.rs                        # napi-build setup for cross-compile
 ├── package.json                    # Bun/npm metadata + scripts
