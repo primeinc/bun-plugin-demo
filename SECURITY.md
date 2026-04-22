@@ -27,7 +27,7 @@ When reporting, include:
 
 Vulnerabilities in:
 
-- **this repository's own code** (`src/lib.rs`, `bundle.ts`, CI workflow) —
+- **this repository's own code** (`src/lib.rs`, `tests/`, CI workflow) —
   in scope
 - **upstream dependencies** (`bun-native-plugin`, `napi-rs`, Bun) —
   report to the upstream project; we will track and bump once a patched

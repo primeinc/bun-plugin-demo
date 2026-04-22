@@ -53,6 +53,12 @@ hardened to a level that would survive code review in a security-conscious
 codebase: pinned action SHAs, license policy, CVE gating, pedantic lints,
 size-bounded input, unit + integration tests, dual-license.
 
+**Scope note:** this is a *scaffolding reference*, not a *domain reference*.
+The plugin payload itself is a trivial `foo` → `bar` rewrite chosen for
+how cleanly it demonstrates the NAPI boundary. If you fork this for a
+production plugin in any domain (fintech, PII handling, etc.), the
+scaffolding is the keep; the plugin code is the throw.
+
 ## Quick start
 
 Requirements:
@@ -65,22 +71,22 @@ Requirements:
   - macOS: Xcode Command Line Tools
 
 ```bash
-bun install            # installs @napi-rs/cli + @types/bun
+bun install            # installs @napi-rs/cli + @types/bun + typescript + tinybench
 bun run build          # compiles Rust → bun_plugin_demo.<triple>.node
-bun run verify         # runs the bundler through the plugin, asserts rewrite
+bun test               # runs the integration suite (tests/plugin.test.ts)
 ```
 
 The full CI gauntlet locally:
 
 ```bash
-bun run ci             # lint + fmt:check + test + build + verify
+bun run ci             # lint + fmt:check + typecheck + build + test
 ```
 
-Expected final line:
-
-```
-PROOF: plugin rewrote every 'foo' to 'bar' before parse. (1 of 5 were stripped as type annotations.)
-```
+The integration tests in `tests/plugin.test.ts` exercise the plugin
+end-to-end against real `Bun.build()` invocations with multiple fixtures
+(happy path, no-match, unicode, strings/comments, oversize rejection,
+loader preservation, module symbol exposure). The canonical way to see
+the plugin work is to run `bun test` and read the output.
 
 ## Architecture
 
@@ -169,8 +175,16 @@ NAPI registration symbol Bun looks up at load time.
 Wire it up JS-side:
 
 ```ts
-// bundle.ts (excerpt)
-const napiModule = require("./bun_plugin_demo.<triple>.node");
+// excerpt — see tests/plugin.test.ts or examples/combined-plugins.ts.
+// Use createRequire to pull in the raw CommonJS module napi-rs generates.
+// Bun's onBeforeParse validator requires the actual native binding object
+// and rejects ESM namespace wrappers ("napiModule must be a Napi module
+// which exports the BUN_PLUGIN_NAME symbol"), so a plain `import * as` or
+// `import default` that relies on esModuleInterop is fragile across
+// consumer tsconfigs. `createRequire` sidesteps both issues.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const napiModule = require("bun-plugin-demo");
 
 await Bun.build({
   entrypoints: ["./app.tsx"],
@@ -312,7 +326,7 @@ Install `build-essential`: `sudo apt-get install -y build-essential pkg-config`.
 ### "No .node addon found" when running tests
 
 You haven't built the native addon yet. Run `bun run build` before
-`bun test` or `bun run verify`.
+`bun test`.
 
 ### Duplicate-dependency warning from `cargo deny`
 
@@ -370,8 +384,16 @@ action):
 - **Dependabot alerts & security updates** — same page; enables the CI
   workflow's `rustsec/audit-check` action to post findings to the Security
   tab.
-- **Branch protection on `main`** — Settings → Branches → "Add rule":
-  require status checks = `lint`, `build-and-test`, `supply-chain`.
+- **Branch protection on `main`** — Settings → Branches → "Add rule".
+  The exact required status check names (match the `name:` fields in the
+  workflow) are:
+    - `lint (rustfmt + clippy)`
+    - `build+test (x86_64-unknown-linux-gnu)`
+    - `build+test (x86_64-pc-windows-msvc)`
+    - `build+test (aarch64-apple-darwin)`
+    - `supply-chain (audit + deny)`
+    - `CodeQL (rust)`
+    - `CodeQL (javascript-typescript)`
 
 ## Supply-chain posture
 
@@ -409,8 +431,7 @@ Sigstore-signed releases.
 │   └── combined-plugins.ts         # native onBeforeParse + JS onLoad
 ├── bench/
 │   └── plugin-bench.ts             # tinybench: native vs JS comparison
-├── app.tsx                         # sample input for verify script
-├── bundle.ts                       # end-to-end verification runner
+├── app.tsx                         # sample input (used by examples/bench)
 ├── Cargo.toml                      # Rust crate manifest
 ├── build.rs                        # napi-build setup for cross-compile
 ├── package.json                    # Bun/npm metadata + scripts
@@ -430,13 +451,38 @@ Sigstore-signed releases.
 └── README.md                       # this file
 ```
 
-## What's NOT in scope
+## Publishing to npm
 
-- **npm-publishable distribution.** A real distributable native plugin
-  produces per-platform sibling packages (e.g.
-  `@scope/bun-plugin-demo-linux-x64-gnu`) with a thin JS dispatcher.
-  That scaffolding is a separate concern; `napi create-npm-dirs` and
-  `napi pre-publish` are the right tools when you need it.
+The repo is scaffolded for the canonical napi-rs per-platform distribution
+pattern. The root package (`bun-plugin-demo`) is a thin JS dispatcher
+(`index.js`) that loads the correct `.node` binary based on the host
+platform. The binaries themselves ship as separate per-platform sibling
+packages in `npm/<triple>/` and are declared as `optionalDependencies` on
+the root package.
+
+| Package | Contents |
+|---|---|
+| `bun-plugin-demo` | `index.js` dispatcher + TypeScript types |
+| `bun-plugin-demo-win32-x64-msvc` | Windows x64 `.node` binary |
+| `bun-plugin-demo-linux-x64-gnu` | Linux x64 `.node` binary |
+| `bun-plugin-demo-darwin-arm64` | macOS arm64 `.node` binary |
+
+To go live:
+
+1. Set `"private": false` in root `package.json`.
+2. Set `"private": false` in each `npm/<triple>/package.json`.
+3. Configure `NPM_TOKEN` in repo secrets.
+4. Add a release workflow that runs:
+   ```bash
+   bun run build                  # for each target in the CI matrix
+   bun run create-npm-dirs        # regenerate per-platform dirs if targets changed
+   bun run artifacts              # copy .node binaries into npm/<triple>/
+   bun run changeset:version      # bumps versions + updates CHANGELOG
+   bun run changeset:publish      # publishes to npm and tags on GitHub
+   ```
+   See `CONTRIBUTING.md` for the full release flow.
+
+## What's NOT in scope
 - **Multiple native hooks in a single crate.** Only `onBeforeParse` has
   native support today. If that changes upstream, the `#[bun]` macro's
   dispatch on parameter type will handle it transparently.
@@ -466,4 +512,8 @@ Contributions are accepted under the same dual-license terms.
 
 ### SPDX
 
-`MIT OR Apache-2.0` — used verbatim in `Cargo.toml` and `package.json`.
+The SPDX expression is `MIT OR Apache-2.0`. It appears as
+`license = "MIT OR Apache-2.0"` in `Cargo.toml` and
+`"license": "(MIT OR Apache-2.0)"` in `package.json`. Both forms are
+valid SPDX — parentheses are one of the accepted ways to write compound
+expressions; SPDX does not mandate either form.

@@ -1,0 +1,38 @@
+{
+  "name": "bun-plugin-demo-linux-x64-gnu",
+  "version": "0.1.0",
+  "cpu": [
+    "x64"
+  ],
+  "main": "bun_plugin_demo.linux-x64-gnu.node",
+  "files": [
+    "bun_plugin_demo.linux-x64-gnu.node"
+  ],
+  "description": "Minimal exemplar of a native Bun plugin written in Rust. Rewrites source code via Bun's onBeforeParse hook before the parser runs.",
+  "keywords": [
+    "bun",
+    "bun-plugin",
+    "napi",
+    "rust",
+    "bundler",
+    "onBeforeParse"
+  ],
+  "homepage": "https://github.com/primeinc/bun-plugin-demo#readme",
+  "license": "(MIT OR Apache-2.0)",
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/primeinc/bun-plugin-demo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/primeinc/bun-plugin-demo/issues"
+  },
+  "os": [
+    "linux"
+  ],
+  "libc": [
+    "glibc"
+  ]
+}

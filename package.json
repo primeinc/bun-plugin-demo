@@ -21,8 +21,22 @@
   "homepage": "https://github.com/primeinc/bun-plugin-demo#readme",
   "private": true,
   "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
   "engines": {
     "bun": ">=1.3.0"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "README.md"
+  ],
+  "optionalDependencies": {
+    "bun-plugin-demo-win32-x64-msvc": "0.1.0",
+    "bun-plugin-demo-linux-x64-gnu": "0.1.0",
+    "bun-plugin-demo-darwin-arm64": "0.1.0"
   },
   "napi": {
     "binaryName": "bun_plugin_demo",
@@ -35,6 +49,9 @@
   "scripts": {
     "build": "napi build --platform --release",
     "build:debug": "napi build --platform",
+    "create-npm-dirs": "napi create-npm-dirs",
+    "artifacts": "napi artifacts",
+    "prepublishOnly": "napi prepublish -t npm",
     "test:rust": "cargo test",
     "test:js": "bun test",
     "test": "bun run test:rust && bun run test:js",
@@ -43,12 +60,16 @@
     "fmt:check": "cargo fmt --check",
     "audit": "cargo audit",
     "deny": "cargo deny check",
-    "verify": "bun run bundle.ts",
     "bench": "bun run bench/plugin-bench.ts",
     "typecheck": "tsc --noEmit",
-    "ci": "bun run lint && bun run fmt:check && bun run typecheck && bun run test && bun run build && bun run verify"
+    "changeset": "changeset",
+    "changeset:status": "changeset status",
+    "changeset:version": "changeset version",
+    "changeset:publish": "changeset publish",
+    "ci": "bun run lint && bun run fmt:check && bun run typecheck && bun run build && bun run test"
   },
   "devDependencies": {
+    "@changesets/cli": "^2.31.0",
     "@napi-rs/cli": "^3",
     "@types/bun": "latest",
     "tinybench": "^6.0.0",
