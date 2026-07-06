@@ -43,7 +43,7 @@ dependencies = [
  "bun-native-plugin",
  "napi 3.8.5",
  "napi-build",
- "napi-derive 3.5.4",
+ "napi-derive 3.5.9",
 ]
 
 [[package]]
@@ -89,6 +89,12 @@ dependencies = [
  "ctor-proc-macro",
  "dtor",
 ]
+
+[[package]]
+name = "ctor"
+version = "1.0.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb22e947478ccf9dc44d8922042c677a63fbb88f2cb468521d1145816e5087cb"
 
 [[package]]
 name = "ctor-proc-macro"
@@ -275,13 +281,13 @@ dependencies = [
 
 [[package]]
 name = "napi-derive"
-version = "3.5.4"
+version = "3.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7430702d3cc05cf55f0a2c9e41d991c3b7a53f91e6146a8f282b1bfc7f3fd133"
+checksum = "d4ba572deef53e2c386759a8c2014175a62679d74ff83adc205c8bc0e0285727"
 dependencies = [
  "convert_case 0.11.0",
- "ctor 0.10.0",
- "napi-derive-backend 5.0.3",
+ "ctor 1.0.8",
+ "napi-derive-backend 5.1.1",
  "proc-macro2",
  "quote",
  "syn",
@@ -302,9 +308,9 @@ dependencies = [
 
 [[package]]
 name = "napi-derive-backend"
-version = "5.0.3"
+version = "5.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ca5a083f2c9b49a0c7d33ec75c083498849c6fcc46f5497317faa39ea77f5d5"
+checksum = "ddd961eb2aa8965e3f29722d754f3a86907eb1984e2fbcbe3fe87b9a02d6bfba"
 dependencies = [
  "convert_case 0.11.0",
  "proc-macro2",
